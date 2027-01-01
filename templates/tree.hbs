@@ -1,0 +1,73 @@
+<div class="op-tree op-color-{{color}}">
+  <nav class="op-tabs">
+    {{#each tabs}}
+    <button type="button" class="op-tab op-color-{{id}} {{#if active}}op-active{{/if}}" data-op="tab" data-tab="{{id}}">
+      <i class="{{icon}}"></i> {{label}} <span>{{learned}}/{{total}}</span>
+    </button>
+    {{/each}}
+  </nav>
+  <div class="op-bar">
+    <div class="op-points-slot"></div>
+    {{#if isGM}}
+    <label class="op-king-toggle"><input type="checkbox" {{#if king}}checked{{/if}}> Qualities of a King</label>
+    {{else if king}}
+    <span class="op-king-badge"><i class="fas fa-crown"></i> Qualities of a King</span>
+    {{/if}}
+  </div>
+  <div class="op-main">
+    <div class="op-rows">
+      {{#if needsKing}}
+      <p class="op-note"><i class="fas fa-lock"></i> Only characters with Qualities of a King can learn these.</p>
+      {{/if}}
+      {{#each rows}}
+      <section class="op-row op-{{rarity}}">
+        <h3>{{label}}</h3>
+        <div class="op-tiles">
+          {{#each tiles}}
+          <button type="button" class="op-tile op-state-{{state}} {{#if selected}}op-selected{{/if}} {{#if unlinked}}op-unlinked{{/if}}"
+                  data-op="select" data-id="{{id}}" {{#if hasNeeds}}data-needs="{{needs}}"{{/if}}
+                  aria-label="{{name}}: {{stateText}}">
+            <span class="op-art">
+              <img src="{{img}}" alt="">
+              {{#if hasNeeds}}<i class="op-tag fas fa-link"></i>{{/if}}
+            </span>
+            <span class="op-name">{{name}}</span>
+            {{#if pips}}<span class="op-pips">{{#each pips}}<i class="op-{{rarity}} {{#if filled}}op-filled{{/if}}"></i>{{/each}}</span>{{/if}}
+          </button>
+          {{/each}}
+        </div>
+      </section>
+      {{/each}}
+    </div>
+    <aside class="op-detail">
+      {{#with detail}}
+      <header class="op-{{rarity}}">
+        <img src="{{img}}" alt="">
+        <div>
+          <h2>{{name}}</h2>
+          <p class="op-rarity">{{rarityText}}</p>
+          <p class="op-state op-state-{{state}}">{{stateText}}{{#if tierText}} ({{tierText}}){{/if}}</p>
+        </div>
+      </header>
+      <ul class="op-checks">
+        {{#each checks}}
+        <li class="{{#if ok}}op-ok{{/if}}"><i class="fas {{#if ok}}fa-check{{else}}fa-times{{/if}}"></i> {{label}}</li>
+        {{/each}}
+        {{#if excludedBy}}<li><i class="fas fa-ban"></i> Can't be learned with {{excludedBy}}</li>
+        {{else if excludes}}<li class="op-info"><i class="fas fa-ban"></i> Locks {{excludes}}</li>{{/if}}
+      </ul>
+      {{#if unlinked}}<p class="op-note">The GM hasn't linked an item to this yet.</p>{{/if}}
+      {{#if canAct}}<button type="button" class="op-primary" data-op="learn">{{verb}}</button>{{/if}}
+      {{#if costText}}<p class="op-cost">{{costText}}</p>{{/if}}
+      <div class="op-minor">
+        {{#if canOpen}}<button type="button" data-op="open"><i class="fas fa-book-open"></i> Open item</button>{{/if}}
+        {{#if canGive}}<button type="button" data-op="give"><i class="fas fa-gift"></i> {{giveText}}</button>{{/if}}
+        {{#if canRefund}}<button type="button" data-op="refund"><i class="fas fa-undo"></i> Remove and refund</button>{{/if}}
+      </div>
+      <div class="op-description">{{{description}}}</div>
+      {{else}}
+      <p class="op-empty">Choose an ability to see what it does and what it needs.</p>
+      {{/with}}
+    </aside>
+  </div>
+</div>

@@ -1,0 +1,36 @@
+<form autocomplete="off" class="op-setup">
+  <header>
+    <p><strong>{{ready}} of {{total}}</strong> abilities linked. Matching looks through your Items tab and compendiums by name. Drag an item onto a slot to set it yourself.</p>
+    <div class="op-setup-tools">
+      <button type="button" class="op-primary" data-op="match"><i class="fas fa-magic"></i> Match by name</button>
+      <label class="op-check"><input type="checkbox" data-op="filter" {{#if onlyEmpty}}checked{{/if}}> Only show unlinked</label>
+    </div>
+  </header>
+  <div class="op-setup-list">
+    {{#each groups}}
+    <h3><i class="{{icon}}"></i> {{label}}</h3>
+    {{#each rows}}
+    <div class="op-setup-row">
+      <span class="op-setup-name">{{name}}</span>
+      <div class="op-slots">
+        {{#each slots}}
+        <div class="op-slot op-{{tier}} {{#if link}}op-linked{{/if}}" data-id="{{../id}}" data-tier="{{tier}}">
+          {{#if link}}
+          <img src="{{link.img}}" alt="">
+          <a data-op="view">{{link.name}}</a>
+          <small>{{label}}</small>
+          <a data-op="clear" aria-label="Unlink" data-tooltip="Unlink"><i class="fas fa-times"></i></a>
+          {{else}}
+          <span>{{#if optional}}Same item, or drop one{{else}}Drop an item here{{/if}}</span>
+          <small>{{label}}</small>
+          {{/if}}
+        </div>
+        {{/each}}
+      </div>
+    </div>
+    {{/each}}
+    {{else}}
+    <p class="op-note">Every ability is linked.</p>
+    {{/each}}
+  </div>
+</form>

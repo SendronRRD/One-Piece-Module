@@ -1,0 +1,27 @@
+<form autocomplete="off">
+  {{#*inline "person"}}
+  <label class="op-person">
+    <input type="checkbox" name="actors.{{id}}" {{#if checked}}checked{{/if}}>
+    <img src="{{img}}" alt="">
+    <span>{{name}}</span>
+    {{#each points}}<b class="op-{{rarity}}" data-tooltip="{{label}}">{{value}}</b>{{/each}}
+  </label>
+  {{/inline}}
+  <div class="op-people">
+    {{#each players}}{{> person}}{{else}}<p class="op-note">No characters are owned by a player yet.</p>{{/each}}
+    {{#if others}}
+    <details {{#unless players}}open{{/unless}}><summary>Other characters</summary>{{#each others}}{{> person}}{{/each}}</details>
+    {{/if}}
+  </div>
+  <div class="op-fields">
+    <label>Rarity
+      <select name="rarity">{{#each rarities}}<option value="{{id}}">{{label}}</option>{{/each}}</select>
+    </label>
+    <label>Amount
+      <input type="number" name="amount" value="1" step="1">
+    </label>
+  </div>
+  <p class="op-hint">Use a negative amount to take points away.</p>
+  <label class="op-check"><input type="checkbox" name="announce" checked> Announce it in chat</label>
+  <button type="submit" class="op-primary"><i class="fas fa-bolt"></i> Grant Spirit Surge</button>
+</form>

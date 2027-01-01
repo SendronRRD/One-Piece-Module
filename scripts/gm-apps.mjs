@@ -1,0 +1,126 @@
+import { ABILITIES, BY_ID, COLORS, RARITIES, RARITY_LABELS } from "./abilities.mjs";
+import { MODULE_ID, autoMatch, exactLink, getLinks, getPoints, setLink } from "./links.mjs";
+import { grantSurges } from "./actions.mjs";
+
+/** Hand out Spirit Surges to one or more characters. */
+export class SurgeApp extends FormApplication {
+  static get defaultOptions() {
+    return foundry.utils.mergeObject(super.defaultOptions, {
+      id: "op-haki-surge",
+      title: "Grant Spirit Surge",
+      classes: ["op-haki", "op-form"],
+      template: `modules/${MODULE_ID}/templates/surge.hbs`,
+      width: 420,
+      height: "auto"
+    });
+  }
+
+  getData() {
+    const chosen = new Set((canvas.ready ? canvas.tokens.controlled : []).map(t => t.actor?.id));
+    const characters = game.actors
+      .filter(a => a.type === "character")
+      .map(a => ({
+        id: a.id, name: a.name, img: a.img, checked: chosen.has(a.id), player: a.hasPlayerOwner,
+        points: RARITIES.map(r => ({ rarity: r, label: RARITY_LABELS[r], value: getPoints(a)[r] }))
+      }))
+      .sort((a, b) => (b.player - a.player) || a.name.localeCompare(b.name));
+    return {
+      players: characters.filter(c => c.player),
+      others: characters.filter(c => !c.player),
+      rarities: RARITIES.map(r => ({ id: r, label: RARITY_LABELS[r] }))
+    };
+  }
+
+  async _updateObject(_event, formData) {
+    const data = foundry.utils.expandObject(formData);
+    const actors = Object.entries(data.actors ?? {}).filter(([, on]) => on).map(([id]) => game.actors.get(id));
+    const amount = Math.trunc(Number(data.amount) || 0);
+    if (!actors.length) return ui.notifications.warn("No characters were selected, so no points were given.");
+    if (!amount) return ui.notifications.warn("The amount was 0, so no points were given.");
+    const count = await grantSurges(actors, data.rarity, amount, data.announce);
+    if (count) ui.notifications.info(`Updated ${count} character${count === 1 ? "" : "s"}.`);
+  }
+}
+
+/** Link each ability to an item that already exists in the world. */
+export class SetupApp extends FormApplication {
+  onlyEmpty = false;
+
+  static get defaultOptions() {
+    return foundry.utils.mergeObject(super.defaultOptions, {
+      id: "op-haki-setup",
+      title: "Haki Setup",
+      classes: ["op-haki", "op-form"],
+      template: `modules/${MODULE_ID}/templates/setup.hbs`,
+      width: 620,
+      height: 720,
+      resizable: true,
+      closeOnSubmit: false,
+      scrollY: [".op-setup-list"]
+    });
+  }
+
+  getData() {
+    const links = getLinks();
+    const rows = ABILITIES.map(a => ({
+      id: a.id, name: a.name, color: a.color,
+      slots: a.tiers.map((tier, i) => ({
+        tier, label: RARITY_LABELS[tier], link: exactLink(a.id, tier, links), optional: i > 0
+      }))
+    }));
+    const ready = rows.filter(r => r.slots[0].link).length;
+    return {
+      ready, total: rows.length, onlyEmpty: this.onlyEmpty,
+      groups: Object.entries(COLORS).map(([id, c]) => ({
+        id, label: c.label, icon: c.icon,
+        rows: rows.filter(r => r.color === id && (!this.onlyEmpty || !r.slots[0].link))
+      })).filter(g => g.rows.length)
+    };
+  }
+
+  activateListeners(html) {
+    super.activateListeners(html);
+    const root = html[0];
+    root.querySelector("[data-op=match]").addEventListener("click", async event => {
+      event.currentTarget.disabled = true;
+      const { added, duplicates } = await autoMatch();
+      ui.notifications.info(added ? `Linked ${added} item${added === 1 ? "" : "s"}.` : "No new matches were found.");
+      if (duplicates.length) {
+        ui.notifications.warn(`More than one item has these names, so check the right one is linked: ${duplicates.join(", ")}.`, { permanent: true });
+      }
+      this.render(false);
+    });
+    root.querySelector("[data-op=filter]").addEventListener("change", event => {
+      event.stopPropagation();
+      this.onlyEmpty = event.target.checked;
+      this.render(false);
+    });
+    for (const slot of root.querySelectorAll(".op-slot")) {
+      const { id, tier } = slot.dataset;
+      slot.addEventListener("dragover", event => { event.preventDefault(); slot.classList.add("op-over"); });
+      slot.addEventListener("dragleave", () => slot.classList.remove("op-over"));
+      slot.addEventListener("drop", event => { slot.classList.remove("op-over"); this.#drop(event, id, tier); });
+      slot.querySelector("[data-op=clear]")?.addEventListener("click", () => setLink(id, tier, null));
+      slot.querySelector("[data-op=view]")?.addEventListener("click", async () => {
+        const item = await fromUuid(exactLink(id, tier)?.uuid);
+        if (item) item.sheet.render(true);
+        else ui.notifications.warn("That item no longer exists. Link another one.");
+      });
+    }
+  }
+
+  async #drop(event, id, tier) {
+    event.preventDefault();
+    const data = TextEditor.getDragEventData(event);
+    if (data.type !== "Item" || !data.uuid) return ui.notifications.warn("Drop an item here.");
+    const item = await fromUuid(data.uuid);
+    if (!item) return;
+    if (item.parent) {
+      return ui.notifications.warn("That copy belongs to a character. Drag it to your Items tab first, then link that one.");
+    }
+    await setLink(id, tier, { uuid: item.uuid, name: item.name, img: item.img });
+    if (item.name !== BY_ID.get(id).name) ui.notifications.info(`Linked ${item.name} to ${BY_ID.get(id).name}.`);
+  }
+
+  async _updateObject() {}
+}
