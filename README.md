@@ -4,6 +4,14 @@ A Haki tree for Foundry VTT 11 (build 315) and D&D 5e 3.3.1.
 
 The module holds only the rules: names, rarities, requirements, exclusions and points. Your own items supply the art, text and automation.
 
+## Install
+
+In Foundry or The Forge, install from this manifest URL:
+
+```
+https://raw.githubusercontent.com/SendronRRD/One-Piece-Module/main/module.json
+```
+
 ## First setup
 
 1. Turn on **One Piece Module** in Manage Modules.
