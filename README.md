@@ -1,4 +1,4 @@
-# One-Piece-Module
+# Haki Skill Tree
 
 A Haki tree for Foundry VTT 11 (build 315) and D&D 5e 3.3.1.
 
@@ -14,7 +14,7 @@ https://raw.githubusercontent.com/SendronRRD/One-Piece-Module/main/module.json
 
 ## First setup
 
-1. Turn on **One Piece Module** in Manage Modules.
+1. Turn on **Haki Skill Tree** in Manage Modules.
 2. In the **Actors** tab, click **Haki Setup**, then **Match by name**.
 3. Drag your own item onto any slot that is still empty.
 

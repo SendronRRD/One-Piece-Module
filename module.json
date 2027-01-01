@@ -1,8 +1,8 @@
 {
   "id": "one-piece-module",
-  "title": "One Piece Module",
+  "title": "Haki Skill Tree",
   "description": "A Haki tree for D&D 5e. The GM hands out Spirit Surges, and players spend them on Haki abilities that link to items already in your world.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "authors": [{ "name": "SendronRRD", "url": "https://github.com/SendronRRD" }],
   "compatibility": { "minimum": "11", "verified": "11.315", "maximum": "11" },
   "relationships": {
