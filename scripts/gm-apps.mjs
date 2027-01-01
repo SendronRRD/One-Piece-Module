@@ -36,16 +36,19 @@ export class SurgeApp extends FormApplication {
     const chosen = new Set((canvas.ready ? canvas.tokens.controlled : [])
       .filter(t => t.actor).map(t => mainOf(t.actor).id));
     // Linked forms share the main sheet's points, so only the main sheet is listed.
-    const actors = game.actors.filter(a => a.type === "character" && mainOf(a) === a);
-    this.party = partyIds(actors);
+    const actors = game.actors.filter(a => ["character", "npc"].includes(a.type) && mainOf(a) === a);
+    this.party = partyIds(actors.filter(a => a.type === "character"));
     const characters = actors.map(a => ({
       id: a.id, name: a.name, img: a.img, checked: chosen.has(a.id), pc: this.party.has(a.id),
+      // There can be hundreds of NPCs, so they only show up in a search.
+      quiet: a.type === "npc" && !this.party.has(a.id) && !chosen.has(a.id),
       forms: formsOf(a).map(f => f.name).join(", "),
       points: RARITIES.map(r => ({ rarity: r, label: RARITY_LABELS[r], value: getPoints(a)[r] }))
     })).sort((a, b) => a.name.localeCompare(b.name));
     return {
       pcs: characters.filter(c => c.pc),
       others: characters.filter(c => !c.pc),
+      openOthers: characters.some(c => !c.pc && c.checked) || !this.party.size,
       rarities: RARITIES.map((r, i) => ({ id: r, label: RARITY_LABELS[r], checked: i === 0 }))
     };
   }
@@ -60,7 +63,16 @@ export class SurgeApp extends FormApplication {
       const list = boxes();
       const on = !list.every(box => box.checked);
       for (const box of list) box.checked = on;
-      if (!list.length) ui.notifications.warn("No PCs are starred yet. Open Other characters and star them.");
+      if (!list.length) ui.notifications.warn("No PCs are starred yet. Open \"Add someone else\" and star them.");
+    });
+    const search = root.querySelector(".op-search");
+    search.addEventListener("keydown", event => { if (event.key === "Enter") event.preventDefault(); });
+    search.addEventListener("input", () => {
+      const text = normalize(search.value);
+      for (const row of root.querySelectorAll(".op-others .op-person")) {
+        const checked = row.querySelector("input").checked;
+        row.hidden = !checked && (text ? !normalize(row.dataset.name).includes(text) : "quiet" in row.dataset);
+      }
     });
     for (const star of root.querySelectorAll("[data-op=star]")) {
       star.addEventListener("click", event => {
@@ -69,6 +81,9 @@ export class SurgeApp extends FormApplication {
         const on = !this.party.delete(id);
         if (on) this.party.add(id);
         star.setAttribute("aria-pressed", on);
+        const row = star.closest(".op-person");
+        delete row.dataset.quiet;
+        root.querySelector(on ? ".op-pcs" : ".op-others").append(row);
         game.settings.set(MODULE_ID, "party", { ids: [...this.party] });
       });
     }

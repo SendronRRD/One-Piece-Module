@@ -1,8 +1,8 @@
 <form autocomplete="off">
   {{#*inline "person"}}
-  <label class="op-person" data-id="{{id}}">
+  <label class="op-person" data-id="{{id}}" data-name="{{name}}" {{#if quiet}}data-quiet hidden{{/if}}>
     <input type="checkbox" name="actors.{{id}}" {{#if checked}}checked{{/if}}>
-    <img src="{{img}}" alt="">
+    <img src="{{img}}" alt="" loading="lazy">
     <span>{{name}}{{#if forms}}<small>Also {{forms}}</small>{{/if}}</span>
     {{#each points}}<b class="op-{{rarity}}" data-tooltip="{{label}}">{{value}}</b>{{/each}}
     <button type="button" class="op-star" data-op="star" aria-pressed="{{pc}}" aria-label="PC" data-tooltip="Include in Select all PCs"><i class="fas fa-star"></i></button>
@@ -10,10 +10,13 @@
   {{/inline}}
   <button type="button" class="op-all" data-op="all"><i class="fas fa-users"></i> Select all PCs</button>
   <div class="op-people">
-    {{#each pcs}}{{> person}}{{else}}<p class="op-note">No PCs yet. Star them in the list here.</p>{{/each}}
-    {{#if others}}
-    <details {{#unless pcs}}open{{/unless}}><summary>Other characters</summary>{{#each others}}{{> person}}{{/each}}</details>
-    {{/if}}
+    <div class="op-pcs">{{#each pcs}}{{> person}}{{/each}}</div>
+    <details {{#if openOthers}}open{{/if}}>
+      <summary>Add someone else</summary>
+      <input type="text" class="op-search" placeholder="Search all actors, including NPCs" aria-label="Search all actors, including NPCs">
+      <p class="op-hint">Click a star to keep someone on the PC list.</p>
+      <div class="op-others">{{#each others}}{{> person}}{{/each}}</div>
+    </details>
   </div>
   <div class="op-rarities" role="radiogroup" aria-label="Rarity">
     {{#each rarities}}

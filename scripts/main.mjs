@@ -4,9 +4,11 @@ import { buildPoints } from "./points.mjs";
 import { HakiTree } from "./tree-app.mjs";
 import { SetupApp, SurgeApp } from "./gm-apps.mjs";
 
-// Forms can be NPC sheets, and their players still need the tree.
+const isStarred = actor => !!game.settings.get(MODULE_ID, "party")?.ids?.includes(actor.id);
+
+// Linked forms and starred crew can be NPC sheets, and their players still need the tree.
 const usesHaki = actor => actor?.isOwner
-  && (actor.type === "character" || (actor.type === "npc" && (game.user.isGM || mainOf(actor) !== actor)));
+  && (actor.type === "character" || (actor.type === "npc" && (game.user.isGM || mainOf(actor) !== actor || isStarred(actor))));
 
 Hooks.once("init", () => {
   game.settings.register(MODULE_ID, "links", {
