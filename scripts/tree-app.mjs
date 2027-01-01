@@ -1,8 +1,9 @@
 import { ABILITIES, BY_ID, COLORS, RARITIES, RARITY_LABELS } from "./abilities.mjs";
 import { dependents, evaluate } from "./rules.mjs";
-import { MODULE_ID, linkFor, snapshot } from "./links.mjs";
+import { MODULE_ID, formsOf, linkFor, mainOf, snapshot, spentOn } from "./links.mjs";
 import { esc, request } from "./actions.mjs";
 import { buildPoints } from "./points.mjs";
+import { FormsApp } from "./forms-app.mjs";
 
 const PLACEHOLDER = "icons/svg/aura.svg";
 
@@ -56,8 +57,12 @@ export class HakiTree extends Application {
     const inTab = ABILITIES.filter(a => a.color === this.tab);
     if (BY_ID.get(this.selected)?.color !== this.tab) this.selected = null;
 
+    const main = mainOf(this.actor);
+    const others = [main, ...formsOf(main)].filter(a => a !== this.actor).map(a => a.name);
+
     return {
       color: this.tab,
+      sharedWith: others.join(", "),
       isGM: game.user.isGM,
       king: snap.king,
       tabs: Object.entries(COLORS).map(([id, c]) => {
@@ -177,6 +182,7 @@ export class HakiTree extends Application {
         const item = owned?.item ?? await fromUuid(linkFor(ability.id, ability.tiers[0])?.uuid);
         return item?.sheet.render(true);
       }
+      case "forms": return new FormsApp(mainOf(this.actor)).render(true);
       case "give": return request("give", this.actor, { id: ability.id });
       case "refund": return this.#refund(ability);
     }
@@ -197,8 +203,7 @@ export class HakiTree extends Application {
 
   async #refund(ability) {
     const { learned } = snapshot(this.actor);
-    const owned = learned.get(ability.id);
-    const spent = owned?.flag?.spent ?? [];
+    const spent = spentOn(this.actor, ability.id);
     const needed = dependents(ability.id, learned).map(a => a.name);
     const yes = await Dialog.confirm({
       title: `Remove ${ability.name}`,

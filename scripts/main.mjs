@@ -1,10 +1,12 @@
-import { MODULE_ID, getLinks } from "./links.mjs";
+import { MODULE_ID, getLinks, groupOf, mainOf } from "./links.mjs";
 import { registerSocket } from "./actions.mjs";
 import { buildPoints } from "./points.mjs";
 import { HakiTree } from "./tree-app.mjs";
 import { SetupApp, SurgeApp } from "./gm-apps.mjs";
 
-const usesHaki = actor => actor?.isOwner && (actor.type === "character" || (actor.type === "npc" && game.user.isGM));
+// Forms can be NPC sheets, and their players still need the tree.
+const usesHaki = actor => actor?.isOwner
+  && (actor.type === "character" || (actor.type === "npc" && (game.user.isGM || mainOf(actor) !== actor)));
 
 Hooks.once("init", () => {
   game.settings.register(MODULE_ID, "links", {
@@ -14,6 +16,8 @@ Hooks.once("init", () => {
       Object.values(ui.windows).find(w => w instanceof SetupApp)?.render(false);
     }
   });
+  // { ids: [...] } once the GM has changed a star in the Spirit Surge window.
+  game.settings.register(MODULE_ID, "party", { scope: "world", config: false, type: Object, default: {} });
   game.settings.register(MODULE_ID, "announce", {
     name: "Announce learned Haki",
     hint: "Post a chat message when a character learns or raises a Haki ability.",
@@ -48,6 +52,13 @@ Hooks.on("preUpdateActor", (_actor, changes) => {
   if (!Object.keys(expanded.flags ?? {}).some(k => k === MODULE_ID || k === `-=${MODULE_ID}`)) return;
   ui.notifications.warn("Only the GM can change Spirit Surge points.");
   return false;
+});
+
+/* Points live on the main sheet, so redraw its other forms when they change. */
+Hooks.on("updateActor", (actor, changes) => {
+  if (!changes.flags?.[MODULE_ID]) return;
+  for (const form of groupOf(actor)) if (form !== actor) form.render(false);
+  if ("mainForm" in changes.flags[MODULE_ID]) HakiTree.refreshAll();
 });
 
 /* Open the tree from any character sheet's title bar. */

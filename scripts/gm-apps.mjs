@@ -1,6 +1,23 @@
 import { ABILITIES, BY_ID, COLORS, RARITIES, RARITY_LABELS } from "./abilities.mjs";
-import { MODULE_ID, autoMatch, exactLink, getLinks, getPoints, setLink } from "./links.mjs";
+import { normalize } from "./rules.mjs";
+import { MODULE_ID, autoMatch, exactLink, formsOf, getLinks, getPoints, mainOf, setLink } from "./links.mjs";
 import { grantSurges } from "./actions.mjs";
+
+/** The campaign's PCs, recognised by name until the GM changes the stars. */
+const PC_NAMES = [/\bflynn\b/, /\bfreyr?\b/, /^jack\b|\brackham\b/, /\bmodeus\b/, /\btyrann?us\b/];
+
+function partyIds(actors) {
+  const saved = game.settings.get(MODULE_ID, "party")?.ids;
+  if (saved) return new Set(saved);
+  const ids = new Set();
+  for (const pattern of PC_NAMES) {
+    // With several matches, prefer a player's sheet, then the plainest name.
+    const [best] = actors.filter(a => pattern.test(normalize(a.name)))
+      .sort((a, b) => (b.hasPlayerOwner - a.hasPlayerOwner) || (a.name.length - b.name.length));
+    if (best) ids.add(best.id);
+  }
+  return ids;
+}
 
 /** Hand out Spirit Surges to one or more characters. */
 export class SurgeApp extends FormApplication {
@@ -10,25 +27,51 @@ export class SurgeApp extends FormApplication {
       title: "Grant Spirit Surge",
       classes: ["op-haki", "op-form"],
       template: `modules/${MODULE_ID}/templates/surge.hbs`,
-      width: 420,
+      width: 460,
       height: "auto"
     });
   }
 
   getData() {
-    const chosen = new Set((canvas.ready ? canvas.tokens.controlled : []).map(t => t.actor?.id));
-    const characters = game.actors
-      .filter(a => a.type === "character")
-      .map(a => ({
-        id: a.id, name: a.name, img: a.img, checked: chosen.has(a.id), player: a.hasPlayerOwner,
-        points: RARITIES.map(r => ({ rarity: r, label: RARITY_LABELS[r], value: getPoints(a)[r] }))
-      }))
-      .sort((a, b) => (b.player - a.player) || a.name.localeCompare(b.name));
+    const chosen = new Set((canvas.ready ? canvas.tokens.controlled : [])
+      .filter(t => t.actor).map(t => mainOf(t.actor).id));
+    // Linked forms share the main sheet's points, so only the main sheet is listed.
+    const actors = game.actors.filter(a => a.type === "character" && mainOf(a) === a);
+    this.party = partyIds(actors);
+    const characters = actors.map(a => ({
+      id: a.id, name: a.name, img: a.img, checked: chosen.has(a.id), pc: this.party.has(a.id),
+      forms: formsOf(a).map(f => f.name).join(", "),
+      points: RARITIES.map(r => ({ rarity: r, label: RARITY_LABELS[r], value: getPoints(a)[r] }))
+    })).sort((a, b) => a.name.localeCompare(b.name));
     return {
-      players: characters.filter(c => c.player),
-      others: characters.filter(c => !c.player),
-      rarities: RARITIES.map(r => ({ id: r, label: RARITY_LABELS[r] }))
+      pcs: characters.filter(c => c.pc),
+      others: characters.filter(c => !c.pc),
+      rarities: RARITIES.map((r, i) => ({ id: r, label: RARITY_LABELS[r], checked: i === 0 }))
     };
+  }
+
+  activateListeners(html) {
+    super.activateListeners(html);
+    const root = html[0];
+    const boxes = () => [...root.querySelectorAll(".op-person")]
+      .filter(row => this.party.has(row.dataset.id))
+      .map(row => row.querySelector("input"));
+    root.querySelector("[data-op=all]").addEventListener("click", () => {
+      const list = boxes();
+      const on = !list.every(box => box.checked);
+      for (const box of list) box.checked = on;
+      if (!list.length) ui.notifications.warn("No PCs are starred yet. Open Other characters and star them.");
+    });
+    for (const star of root.querySelectorAll("[data-op=star]")) {
+      star.addEventListener("click", event => {
+        event.preventDefault(); // The star sits inside the row's label.
+        const { id } = star.closest(".op-person").dataset;
+        const on = !this.party.delete(id);
+        if (on) this.party.add(id);
+        star.setAttribute("aria-pressed", on);
+        game.settings.set(MODULE_ID, "party", { ids: [...this.party] });
+      });
+    }
   }
 
   async _updateObject(_event, formData) {

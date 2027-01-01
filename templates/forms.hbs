@@ -1,0 +1,18 @@
+<form autocomplete="off" class="op-setup">
+  {{#if forms}}
+  <h3>Forms of {{name}}</h3>
+  {{#each forms}}
+  <div class="op-person"><img src="{{img}}" alt=""><span>{{name}}</span>
+    <button type="button" data-op="unlinkForm" data-id="{{id}}">Unlink</button></div>
+  {{/each}}
+  {{/if}}
+  <h3>Link another sheet</h3>
+  <p class="op-hint">It will share {{name}}'s points and learned Haki. Any points already on the other sheet are ignored, not added.</p>
+  <input type="text" class="op-search" value="{{search}}" placeholder="Search your actors" aria-label="Search your actors">
+  <div class="op-setup-list">
+    {{#each others}}
+    <div class="op-person op-pick" data-name="{{name}}"><img src="{{img}}" alt=""><span>{{name}}</span>
+      <button type="button" data-op="linkForm" data-id="{{id}}">Link</button></div>
+    {{/each}}
+  </div>
+</form>

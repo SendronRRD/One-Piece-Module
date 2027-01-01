@@ -10,9 +10,11 @@
     <div class="op-points-slot"></div>
     {{#if isGM}}
     <label class="op-king-toggle"><input type="checkbox" {{#if king}}checked{{/if}}> Qualities of a King</label>
+    <button type="button" class="op-forms-button" data-op="forms"><i class="fas fa-clone"></i> Forms</button>
     {{else if king}}
     <span class="op-king-badge"><i class="fas fa-crown"></i> Qualities of a King</span>
     {{/if}}
+    {{#if sharedWith}}<p class="op-shared"><i class="fas fa-link"></i> Shares points and Haki with {{sharedWith}}</p>{{/if}}
   </div>
   <div class="op-main">
     <div class="op-rows">

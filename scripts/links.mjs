@@ -69,21 +69,55 @@ export function findOwned(actor, links = getLinks()) {
   return owned;
 }
 
+/*
+ * A character can have several sheets, such as a human and a dragon form.
+ * Forms point at a main sheet, which holds the points for all of them.
+ */
+export function mainOf(actor) {
+  const uuid = actor.flags?.[MODULE_ID]?.mainForm;
+  return (uuid && fromUuidSync(uuid)) || actor;
+}
+
+export const formsOf = main => game.actors.filter(a => a !== main && a.flags?.[MODULE_ID]?.mainForm === main.uuid);
+
+/** The main sheet followed by its other forms. */
+export function groupOf(actor) {
+  const main = mainOf(actor);
+  return [main, ...formsOf(main)];
+}
+
+/** Haki across every form, preferring the copy on the sheet being viewed. */
+export function groupOwned(actor) {
+  const links = getLinks();
+  const all = findOwned(actor, links);
+  for (const form of groupOf(actor)) {
+    if (form === actor) continue;
+    for (const [id, entry] of findOwned(form, links)) {
+      const current = all.get(id);
+      if (!current || rank(entry.tier) > rank(current.tier)) all.set(id, entry);
+    }
+  }
+  return all;
+}
+
+/** Every point spent on an ability, whichever form it was learned on. */
+export const spentOn = (actor, id) => groupOf(actor).flatMap(form => findOwned(form).get(id)?.flag?.spent ?? []);
+
 export function getPoints(actor) {
-  const stored = actor.flags?.[MODULE_ID]?.points ?? {};
+  const stored = mainOf(actor).flags?.[MODULE_ID]?.points ?? {};
   return Object.fromEntries(RARITIES.map(r => [r, Math.max(0, Math.trunc(Number(stored[r]) || 0))]));
 }
 
-export const isKing = actor => !!actor.flags?.[MODULE_ID]?.king;
+export const isKing = actor => !!mainOf(actor).flags?.[MODULE_ID]?.king;
 
 /** Everything the rules need to know about a character. */
 export function snapshot(actor) {
-  const abilities = actor.system.abilities ?? {};
+  const abilities = mainOf(actor).system.abilities ?? {};
   return {
     points: getPoints(actor),
     scores: Object.fromEntries(Object.entries(abilities).map(([k, v]) => [k, v.value ?? 0])),
     king: isKing(actor),
-    learned: findOwned(actor)
+    learned: groupOwned(actor)
   };
 }
 
