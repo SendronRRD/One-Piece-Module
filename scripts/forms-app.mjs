@@ -2,7 +2,7 @@ import { MODULE_ID, formsOf, mainOf } from "./links.mjs";
 import { normalize } from "./rules.mjs";
 import { request } from "./actions.mjs";
 
-/** Link a character's other sheets, such as a dragon form, so they share Haki. */
+/** Link a character's other sheets, such as a dragon form, so they share points. */
 export class FormsApp extends FormApplication {
   static get defaultOptions() {
     return foundry.utils.mergeObject(super.defaultOptions, {

@@ -87,7 +87,7 @@ export function evaluate(ability, snapshot) {
   }
 
   result.next = ability.tiers[0];
-  const blocker = ability.excludes.find(id => snapshot.learned.has(id));
+  const blocker = ability.excludes.find(id => (snapshot.known ?? snapshot.learned).has(id));
   if (blocker) {
     result.excludedBy = BY_ID.get(blocker).name;
     result.state = "excluded";

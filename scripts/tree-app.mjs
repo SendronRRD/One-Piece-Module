@@ -1,6 +1,6 @@
 import { ABILITIES, BY_ID, COLORS, RARITIES, RARITY_LABELS } from "./abilities.mjs";
 import { dependents, evaluate } from "./rules.mjs";
-import { MODULE_ID, formsOf, linkFor, mainOf, snapshot, spentOn } from "./links.mjs";
+import { MODULE_ID, formsOf, linkFor, mainOf, snapshot } from "./links.mjs";
 import { esc, request } from "./actions.mjs";
 import { buildPoints } from "./points.mjs";
 import { FormsApp } from "./forms-app.mjs";
@@ -203,7 +203,7 @@ export class HakiTree extends Application {
 
   async #refund(ability) {
     const { learned } = snapshot(this.actor);
-    const spent = spentOn(this.actor, ability.id);
+    const spent = learned.get(ability.id)?.flag?.spent ?? [];
     const needed = dependents(ability.id, learned).map(a => a.name);
     const yes = await Dialog.confirm({
       title: `Remove ${ability.name}`,

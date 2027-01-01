@@ -24,7 +24,7 @@ If you made a separate item for each rarity of an ability, such as Weapon Harden
 
 - **Spirit Surge** in the Actors tab gives points to one or more characters.
 - **Select all PCs** ticks everyone with a star. Click a star to add or remove someone.
-- If a character has a second sheet, such as a dragon form, open their Haki Tree, click **Forms** and choose it. Both sheets then share points, Qualities of a King and learned Haki. Requirements use the main sheet's ability scores.
+- If a character has a second sheet, such as a dragon form, open their Haki Tree, click **Forms** and choose it. Both sheets then share points and Qualities of a King. Each sheet learns its own Haki. Requirements use the main sheet's ability scores.
 - The counter is at the top of the **Features** tab on the character sheet. Only the GM can edit it.
 - 2 Uncommon points combine into 1 Rare, and 3 Rare into 1 Very Rare. Legendary points can't be made by combining.
 - A point can buy its own rarity or lower. The cheapest one that works is used.

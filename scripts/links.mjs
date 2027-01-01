@@ -72,6 +72,7 @@ export function findOwned(actor, links = getLinks()) {
 /*
  * A character can have several sheets, such as a human and a dragon form.
  * Forms point at a main sheet, which holds the points for all of them.
+ * Learned abilities are not shared: each sheet has its own.
  */
 export function mainOf(actor) {
   const uuid = actor.flags?.[MODULE_ID]?.mainForm;
@@ -85,23 +86,6 @@ export function groupOf(actor) {
   const main = mainOf(actor);
   return [main, ...formsOf(main)];
 }
-
-/** Haki across every form, preferring the copy on the sheet being viewed. */
-export function groupOwned(actor) {
-  const links = getLinks();
-  const all = findOwned(actor, links);
-  for (const form of groupOf(actor)) {
-    if (form === actor) continue;
-    for (const [id, entry] of findOwned(form, links)) {
-      const current = all.get(id);
-      if (!current || rank(entry.tier) > rank(current.tier)) all.set(id, entry);
-    }
-  }
-  return all;
-}
-
-/** Every point spent on an ability, whichever form it was learned on. */
-export const spentOn = (actor, id) => groupOf(actor).flatMap(form => findOwned(form).get(id)?.flag?.spent ?? []);
 
 export function getPoints(actor) {
   const stored = mainOf(actor).flags?.[MODULE_ID]?.points ?? {};
@@ -117,7 +101,9 @@ export function snapshot(actor) {
     points: getPoints(actor),
     scores: Object.fromEntries(Object.entries(abilities).map(([k, v]) => [k, v.value ?? 0])),
     king: isKing(actor),
-    learned: groupOwned(actor)
+    learned: findOwned(actor),
+    // Exclusions apply to the whole character, whichever sheet has the ability.
+    known: new Set(groupOf(actor).flatMap(form => [...findOwned(form).keys()]))
   };
 }
 

@@ -1,8 +1,6 @@
 import { BY_ID, RARITY_LABELS } from "./abilities.mjs";
-import { combine, evaluate, rank } from "./rules.mjs";
-import {
-  MODULE_ID, exactLink, findOwned, formsOf, getPoints, groupOf, groupOwned, linkFor, mainOf, snapshot, spentOn
-} from "./links.mjs";
+import { combine, evaluate } from "./rules.mjs";
+import { MODULE_ID, exactLink, findOwned, formsOf, getPoints, linkFor, mainOf, snapshot } from "./links.mjs";
 
 /*
  * Every change runs on a GM's client. Players can then use items and
@@ -27,13 +25,12 @@ const announce = (actor, html) => {
   });
 };
 
-const savePoints = (actor, points) => actor.update({ [`flags.${MODULE_ID}.points`]: points });
+const savePoints = (actor, points) => mainOf(actor).update({ [`flags.${MODULE_ID}.points`]: points });
 
 /**
  * Put an ability on the character sheet, or move it up to a new tier.
- * fallback is copied when the ability has no linked item.
  */
-async function applyTier(actor, ability, tier, spent, fallback = null) {
+async function applyTier(actor, ability, tier, spent) {
   const owned = findOwned(actor).get(ability.id);
   const flag = { id: ability.id, tier, spent: [...(owned?.flag?.spent ?? []), ...(spent ? [spent] : [])] };
 
@@ -48,7 +45,7 @@ async function applyTier(actor, ability, tier, spent, fallback = null) {
   }
 
   const link = linkFor(ability.id, tier);
-  const source = (link && await fromUuid(link.uuid)) || fallback;
+  const source = link ? await fromUuid(link.uuid) : null;
   if (!source) throw new Error(`${ability.name} isn't linked to an item yet. The GM can fix that in Haki Setup.`);
 
   const data = source.toObject();
@@ -61,77 +58,61 @@ async function applyTier(actor, ability, tier, spent, fallback = null) {
   return { swapped: true };
 }
 
-/** Give every form the Haki that any one of them has. */
-async function syncForms(main) {
-  const forms = groupOf(main);
-  if (forms.length < 2) return;
-  for (const [id, { tier, item }] of groupOwned(main)) {
-    for (const form of forms) {
-      const has = findOwned(form).get(id);
-      if (!has || rank(has.tier) < rank(tier)) await applyTier(form, BY_ID.get(id), tier, null, item);
-    }
-  }
-}
-
-/* Each handler is given the main sheet, whichever form the request came from. */
+/* Abilities go on the sheet the request came from. Points always come from its main sheet. */
 const HANDLERS = {
-  async learn(main, { id, tier, spend }) {
+  async learn(actor, { id, tier, spend }) {
     const ability = BY_ID.get(id);
-    const snap = snapshot(main);
+    const snap = snapshot(actor);
     const check = evaluate(ability, snap);
     if (!["available", "upgrade"].includes(check.state) || check.next !== tier || check.spend !== spend) {
-      throw new Error(`${main.name} can't learn ${ability.name} right now.`);
+      throw new Error(`${actor.name} can't learn ${ability.name} right now.`);
     }
     const upgrading = check.state === "upgrade";
-    const { swapped } = await applyTier(main, ability, tier, spend);
-    await savePoints(main, { ...snap.points, [spend]: snap.points[spend] - 1 });
-    await syncForms(main);
-    await announce(main, `<strong>${esc(main.name)}</strong> ${upgrading ? "raised" : "learned"} `
+    const { swapped } = await applyTier(actor, ability, tier, spend);
+    await savePoints(actor, { ...snap.points, [spend]: snap.points[spend] - 1 });
+    await announce(actor, `<strong>${esc(actor.name)}</strong> ${upgrading ? "raised" : "learned"} `
       + `<strong>${esc(ability.name)}</strong>${upgrading ? ` to ${RARITY_LABELS[tier]}` : ""}.`);
     if (upgrading && !swapped) {
-      ui.notifications.info(`${ability.name} is now ${RARITY_LABELS[tier]} for ${main.name}. `
+      ui.notifications.info(`${ability.name} is now ${RARITY_LABELS[tier]} for ${actor.name}. `
         + "No separate item is linked for that rarity, so the item itself wasn't changed.", { permanent: true });
     }
   },
 
-  async combine(main, { from }) {
-    const points = combine(getPoints(main), from);
+  async combine(actor, { from }) {
+    const points = combine(getPoints(actor), from);
     if (!points) throw new Error("There aren't enough points to combine.");
-    await savePoints(main, points);
+    await savePoints(actor, points);
   },
 
   /* GM only from here down. */
 
-  async setPoints(main, { rarity, value }) {
-    await savePoints(main, { ...getPoints(main), [rarity]: Math.max(0, Math.trunc(Number(value) || 0)) });
+  async setPoints(actor, { rarity, value }) {
+    await savePoints(actor, { ...getPoints(actor), [rarity]: Math.max(0, Math.trunc(Number(value) || 0)) });
   },
 
-  async surge(main, { rarity, amount }) {
-    const points = getPoints(main);
-    await savePoints(main, { ...points, [rarity]: Math.max(0, points[rarity] + amount) });
+  async surge(actor, { rarity, amount }) {
+    const points = getPoints(actor);
+    await savePoints(actor, { ...points, [rarity]: Math.max(0, points[rarity] + amount) });
   },
 
-  async setKing(main, { value }) {
-    await main.update({ [`flags.${MODULE_ID}.king`]: !!value });
+  async setKing(actor, { value }) {
+    await mainOf(actor).update({ [`flags.${MODULE_ID}.king`]: !!value });
   },
 
   /** Give the next tier for free, ignoring every requirement. */
-  async give(main, { id }) {
-    const { next } = evaluate(BY_ID.get(id), snapshot(main));
-    if (!next) return;
-    await applyTier(main, BY_ID.get(id), next, null);
-    await syncForms(main);
+  async give(actor, { id }) {
+    const { next } = evaluate(BY_ID.get(id), snapshot(actor));
+    if (next) await applyTier(actor, BY_ID.get(id), next, null);
   },
 
-  /** Take an ability away from every form and return the points spent on it. */
-  async refund(main, { id }) {
-    const points = getPoints(main);
-    for (const rarity of spentOn(main, id)) points[rarity] += 1;
-    for (const form of groupOf(main)) {
-      const owned = findOwned(form).get(id);
-      if (owned) await form.deleteEmbeddedDocuments("Item", [owned.item, ...owned.extras].map(i => i.id));
-    }
-    await savePoints(main, points);
+  /** Take an ability off this sheet and return the points spent on it. */
+  async refund(actor, { id }) {
+    const owned = findOwned(actor).get(id);
+    if (!owned) return;
+    const points = getPoints(actor);
+    for (const rarity of owned.flag?.spent ?? []) points[rarity] += 1;
+    await actor.deleteEmbeddedDocuments("Item", [owned.item, ...owned.extras].map(i => i.id));
+    await savePoints(actor, points);
   },
 
   async linkForm(main, { formId }) {
@@ -140,7 +121,6 @@ const HANDLERS = {
       throw new Error("That sheet can't be linked. It may already be part of another character.");
     }
     await form.update({ [`flags.${MODULE_ID}.mainForm`]: main.uuid });
-    await syncForms(main);
   },
 
   async unlinkForm(main, { formId }) {
@@ -157,7 +137,7 @@ function enqueue(action, actorUuid, payload, user) {
     if (!user?.isGM && !(PLAYER_ACTIONS.has(action) && actor.testUserPermission(user, "OWNER"))) {
       throw new Error("You don't have permission to do that.");
     }
-    return HANDLERS[action](mainOf(actor), payload);
+    return HANDLERS[action](actor, payload);
   });
   queue = job.catch(() => {});
   return job;
